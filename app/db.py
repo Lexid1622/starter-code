@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import List
 
 from sqlalchemy import Column, ForeignKey, String, Table, create_engine
@@ -77,6 +78,20 @@ class UserAccount(Base):
     classrooms: Mapped[List["Classroom"]] = relationship(
         secondary=classroom_user_account_table, back_populates="user_accounts"
     )
+
+class Assignment(Base):
+    """
+    Represents an Assignment in the system
+    """
+    __tablename__ = "assignments"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, index=True)
+    title: Mapped[str] = mapped_column(String(255))
+    body: Mapped[str] = mapped_column(String(255))
+    submission_date: Mapped[datetime] = mapped_column()
+    classroom_id= Column(ForeignKey("classroom.id"), index=True)
+    user_account_id = Column(ForeignKey('user_account.id'), index=True)
+
+
 
 
 Base.registry.configure()

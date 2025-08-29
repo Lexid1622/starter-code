@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated, List, Optional
 
 from fastapi import Depends
@@ -5,7 +6,7 @@ from sqlalchemy import Sequence, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db import Classroom, School, UserAccount
+from app.db import Classroom, School, UserAccount, Assignment
 from app.dependencies import get_database
 from app.exceptions import ServiceException
 from app.schemas import (
@@ -15,12 +16,84 @@ from app.schemas import (
     SchoolUpdateModel,
     UserAccountPostModel,
     UserAccountUpdateModel,
+    AssignmentPostModel,
+    AssignmentUpdateModel,
 )
 
 
 class BaseService:
     def __init__(self, database: Session) -> None:
         self.database = database
+
+class AssignmentService(BaseService):
+    def get(self, id: int ) -> Optional[Assignment]:
+        stmt = select(Assignment).where(Assignment.id==id)
+        return self.database.scalar(stmt)
+
+    def get_list(self, ids: Optional[List[int]] = None,
+                 classroom_ids: Optional[List[int]]= None,
+                 user_account_ids:Optional[List[int]]=None
+                 ) -> Sequence[Assignment]:
+        stmt = select(Assignment)
+        if ids:
+            stmt = stmt.where(Assignment.id.contains(ids))
+            return self.database.scalars(stmt).all()
+        if classroom_ids:
+            stmt = stmt.where(Assignment.classroom_id.contains(classroom_ids))
+            return self.database.scalars(stmt).all()
+        if user_account_ids:
+            stmt = stmt.where(Assignment.user_account_id.contains(user_account_ids))
+            return self.database.scalars(stmt).all()
+        return self.database.scalars(stmt).all()
+
+
+    def create(self, data: AssignmentPostModel):
+        assignment = Assignment(
+            title=data.title,
+            body=data.body,
+            submission_date=data.submission_date,
+            classroom_id=data.classroom_id,
+            user_account_id=data.user_account_id,
+        )
+        try:
+            self.database.add(assignment)
+            self.database.commit()
+        except IntegrityError:
+            self.database.rollback()
+            raise ServiceException(f"Could not Create {data.title}")
+        self.database.refresh(assignment)
+        return assignment
+
+    def update(self, id: int, data: AssignmentUpdateModel) -> Optional[Assignment]:
+        if assignment := self.database.scalar(select(Assignment).where(Assignment.id == id)):
+            if data.title:
+                assignment.title = data.title
+            if data.body:
+                assignment.body=data.body
+            if data.submission_date:
+                assignment.submission_date = data.submission_date
+
+            try:
+                self.database.commit()
+            except IntegrityError:
+                self.database.rollback()
+                raise ServiceException(f"Could not Update {assignment.title}")
+            return assignment
+
+        return None
+
+    def delete(self, id: int) -> None:
+        if assignment := self.database.scalar(select(Assignment).where(Assignment.id == id)):
+            try:
+                self.database.delete(assignment)
+                self.database.commit()
+            except IntegrityError:
+                self.database.rollback()
+                raise ServiceException(f"Failed to delete {assignment.title}")
+
+        return None
+
+
 
 
 class SchoolService(BaseService):
@@ -216,3 +289,4 @@ class ServiceDependency:
 
     def __call__(self, db: Annotated[Session, Depends(get_database)]):
         return self.service_class(db)
+

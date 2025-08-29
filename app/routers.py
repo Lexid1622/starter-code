@@ -14,12 +14,16 @@ from app.schemas import (
     UserAccountModel,
     UserAccountPostModel,
     UserAccountUpdateModel,
+    AssignmentModel,
+    AssignmentPostModel,
+    AssignmentUpdateModel,
 )
 from app.services import (
     ClassroomService,
     SchoolService,
     ServiceDependency,
     UserAccountService,
+    AssignmentService,
 )
 
 # Routers
@@ -27,49 +31,72 @@ school_router = APIRouter(
     prefix="/school", tags=["school"], responses={404: {"description": "Not Found"}}
 )
 
-
 classroom_router = APIRouter(
     prefix="/classroom",
     tags=["classroom"],
     responses={404: {"description": "Not Found"}},
 )
 
-
 user_router = APIRouter(
     prefix="/user", tags=["user"], responses={404: {"description": "Not Found"}}
+)
+
+assignment_router = APIRouter(
+    prefix="/assignment", tags=["assignment"], responses={404: {"description": "Not Found"}}
 )
 
 
 # Routes
 # List
+@assignment_router.get("/")
+async def list_assignments(
+        ids: Annotated[Optional[int], Query(alias="assignment_id")] = None,
+        classroom_id: Annotated[Optional[int], Query(alias="classroom_id")] = None,
+        user_account_id: Annotated[Optional[int], Query(alias="user_account_id")] = None,
+        service: AssignmentService = Depends(ServiceDependency("AssignmentService")),
+) -> List[AssignmentModel]:
+    return await asyncio.to_thread(service.get_list, ids, classroom_id, user_account_id)
+
+
 @school_router.get("/")
 async def list_schools(
-    ids: Annotated[Optional[int], Query(alias="schools")] = None,
-    service: SchoolService = Depends(ServiceDependency("SchoolService")),
+        ids: Annotated[Optional[int], Query(alias="schools")] = None,
+        service: SchoolService = Depends(ServiceDependency("SchoolService")),
 ) -> List[SchoolModel]:
     return await asyncio.to_thread(service.get_list, ids)
 
 
 @classroom_router.get("/")
 async def list_classrooms(
-    ids: Annotated[Optional[int], Query(alias="classrooms")] = None,
-    service: ClassroomService = Depends(ServiceDependency("ClassroomService")),
+        ids: Annotated[Optional[int], Query(alias="classrooms")] = None,
+        service: ClassroomService = Depends(ServiceDependency("ClassroomService")),
 ) -> List[ClassroomModel]:
     return await asyncio.to_thread(service.get_list, ids)
 
 
 @user_router.get("/")
 async def list_users(
-    ids: Annotated[Optional[int], Query(alias="users")] = None,
-    service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
+        ids: Annotated[Optional[int], Query(alias="users")] = None,
+        service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
 ) -> List[UserAccountModel]:
     return await asyncio.to_thread(service.get_list, ids)
 
 
-# Read
+#Read
+@assignment_router.get("/{id}")
+async def get_assignment(
+        id: int, service: AssignmentService = Depends(ServiceDependency("AssignmentService"))
+) -> AssignmentModel:
+    result = await asyncio.to_thread(service.get, id)
+    if result:
+        return result
+    else:
+        raise HTTPException(status_code=404, detail="Not found.")
+
+
 @school_router.get("/{id}")
 async def get_school(
-    id: int, service: SchoolService = Depends(ServiceDependency("SchoolService"))
+        id: int, service: SchoolService = Depends(ServiceDependency("SchoolService"))
 ) -> SchoolModel:
     result = await asyncio.to_thread(service.get, id)
     if result:
@@ -80,7 +107,7 @@ async def get_school(
 
 @classroom_router.get("/{id}")
 async def get_classroom(
-    id: int, service: ClassroomService = Depends(ServiceDependency("ClassroomService"))
+        id: int, service: ClassroomService = Depends(ServiceDependency("ClassroomService"))
 ) -> ClassroomModel:
     result = await asyncio.to_thread(service.get, id)
     if result:
@@ -91,8 +118,8 @@ async def get_classroom(
 
 @user_router.get("/{id}")
 async def get_user(
-    id: int,
-    service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
+        id: int,
+        service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
 ) -> UserAccountModel:
     result = await asyncio.to_thread(service.get, id)
     if result:
@@ -102,10 +129,24 @@ async def get_user(
 
 
 # Create
+@assignment_router.post("/")
+async def create_assignment(
+        data: AssignmentPostModel,
+        service: AssignmentService = Depends(ServiceDependency("AssignmentService")),
+) -> AssignmentModel:
+    try:
+        result = await asyncio.to_thread(service.create, data)
+        return result
+    except ServiceException:
+        raise HTTPException(
+            status_code=400, detail="Could not create. Contact the administrator."
+        )
+
+
 @school_router.post("/")
 async def create_school(
-    data: SchoolPostModel,
-    service: SchoolService = Depends(ServiceDependency("SchoolService")),
+        data: SchoolPostModel,
+        service: SchoolService = Depends(ServiceDependency("SchoolService")),
 ) -> SchoolModel:
     try:
         result = await asyncio.to_thread(service.create, data)
@@ -118,8 +159,8 @@ async def create_school(
 
 @classroom_router.post("/")
 async def create_classroom(
-    data: ClassroomPostModel,
-    service: ClassroomService = Depends(ServiceDependency("ClassroomService")),
+        data: ClassroomPostModel,
+        service: ClassroomService = Depends(ServiceDependency("ClassroomService")),
 ) -> ClassroomModel:
     try:
         result = await asyncio.to_thread(service.create, data)
@@ -132,8 +173,8 @@ async def create_classroom(
 
 @user_router.post("/")
 async def create_user(
-    data: UserAccountPostModel,
-    service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
+        data: UserAccountPostModel,
+        service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
 ) -> UserAccountModel:
     try:
         result = await asyncio.to_thread(service.create, data)
@@ -145,11 +186,30 @@ async def create_user(
 
 
 # Update
+
+@assignment_router.patch("/{id}")
+async def update_assignment(
+        id: int,
+        data: AssignmentUpdateModel,
+        service: AssignmentService = Depends(ServiceDependency("AssignmentService")),
+) -> AssignmentModel:
+    try:
+        result = await asyncio.to_thread(service.update, id, data)
+        if result:
+            return result
+        else:
+            raise HTTPException(status_code=404, detail="Not found.")
+    except ServiceException:
+        raise HTTPException(
+            status_code=400, detail="Could not update. Contact the administrator."
+        )
+
+
 @school_router.patch("/{id}")
 async def update_school(
-    id: int,
-    data: SchoolUpdateModel,
-    service: SchoolService = Depends(ServiceDependency("SchoolService")),
+        id: int,
+        data: SchoolUpdateModel,
+        service: SchoolService = Depends(ServiceDependency("SchoolService")),
 ) -> SchoolModel:
     try:
         result = await asyncio.to_thread(service.update, id, data)
@@ -165,9 +225,9 @@ async def update_school(
 
 @classroom_router.patch("/{id}")
 async def update_classroom(
-    id: int,
-    data: ClassroomUpdateModel,
-    service: ClassroomService = Depends(ServiceDependency("ClassroomService")),
+        id: int,
+        data: ClassroomUpdateModel,
+        service: ClassroomService = Depends(ServiceDependency("ClassroomService")),
 ) -> ClassroomModel:
     try:
         result = await asyncio.to_thread(service.update, id, data)
@@ -183,9 +243,9 @@ async def update_classroom(
 
 @user_router.patch("/{id}")
 async def update_user(
-    id: int,
-    data: UserAccountUpdateModel,
-    service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
+        id: int,
+        data: UserAccountUpdateModel,
+        service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
 ) -> UserAccountModel:
     try:
         result = await asyncio.to_thread(service.update, id, data)
@@ -200,9 +260,22 @@ async def update_user(
 
 
 # Delete
+@assignment_router.delete("/{id}", status_code=204)
+async def delete_assignment(
+        id: int, service: AssignmentService = Depends(ServiceDependency("AssignmentService"))
+) -> None:
+    try:
+        await asyncio.to_thread(service.delete, id)
+        return None
+    except ServiceException:
+        raise HTTPException(
+            status_code=400, detail="Something went wrong. Not deleted."
+        )
+
+
 @school_router.delete("/{id}", status_code=204)
 async def delete_school(
-    id: int, service: SchoolService = Depends(ServiceDependency("SchoolService"))
+        id: int, service: SchoolService = Depends(ServiceDependency("SchoolService"))
 ) -> None:
     try:
         await asyncio.to_thread(service.delete, id)
@@ -215,7 +288,7 @@ async def delete_school(
 
 @classroom_router.delete("/{id}", status_code=204)
 async def delete_classroom(
-    id: int, service: ClassroomService = Depends(ServiceDependency("ClassroomService"))
+        id: int, service: ClassroomService = Depends(ServiceDependency("ClassroomService"))
 ) -> None:
     try:
         await asyncio.to_thread(service.delete, id)
@@ -228,8 +301,8 @@ async def delete_classroom(
 
 @user_router.delete("/{id}", status_code=204)
 async def delete_user(
-    id: int,
-    service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
+        id: int,
+        service: UserAccountService = Depends(ServiceDependency("UserAccountService")),
 ) -> None:
     try:
         await asyncio.to_thread(service.delete, id)
